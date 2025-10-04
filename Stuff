@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ask My GPT</title>
+  <style>export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Only POST is allowed' });
+    return;
+  }
+  try {
+    const { message } = req.body || {};
+    if (!message || !message.trim()) {
+      res.status(400).json({ error: 'Please include a message' });
+      return;
+    }
+
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: 'You are a helpful assistant for Porter & Company CPAs. Keep replies concise and clear.' },
+          { role: 'user', content: message }
+        ]
+      })
+    });
+
+    const data = await r.json();
+    if (!r.ok) {
+      const msg = data?.error?.message || 'OpenAI API error';
+      res.status(r.status).json({ error: msg });
+      return;
+    }
+
+    const reply = data?.choices?.[0]?.message?.content || '';
+    res.status(200).json({ reply });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+}
+
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 12px; }
+    h1 { font-size: 1.6rem; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+    textarea { width: 100%; min-height: 100px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
+    button { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: default; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .out { white-space: pre-wrap; background: #fafafa; border: 1px solid #eee; padding: 12px; border-radius: 8px; min-height: 60px; }
+    .small { color: #666; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Ask My GPT</h1>
+  <div class="card">
+    <label for="msg"><strong>Your question</strong></label>
+    <textarea id="msg" placeholder="Type your question here..."></textarea>
+    <div class="row">
+      <button id="send">Send</button>
+      <span id="status" class="small"></span>
+    </div>
+  </div>
+
+  <h3>Answer</h3>
+  <div id="out" class="out">—</div>
+
+  <script>
+    const sendBtn = document.getElementById('send');
+    const msgEl = document.getElementById('msg');
+    const outEl = document.getElementById('out');
+    const statusEl = document.getElementById('status');
+
+    async function send() {
+      const message = msgEl.value.trim();
+      if (!message) return;
+      sendBtn.disabled = true;
+      statusEl.textContent = "Thinking...";
+      outEl.textContent = "—";
+      try {
+        const r = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message })
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Request failed');
+        outEl.textContent = data.reply || '(no reply)';
+      } catch (err) {
+        outEl.textContent = 'Error: ' + err.message;
+      } finally {
+        statusEl.textContent = "";
+        sendBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener('click', send);
+    msgEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
+    });
+  </script>
+
+  <p class="small">Tip: Press <strong>Ctrl/⌘ + Enter</strong> to send.</p>
+</body>
+</html>
